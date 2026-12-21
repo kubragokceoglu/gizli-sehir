@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Yalnızca DEBUG ve DEMO derlemeleri: emülatör (10.0.2.2), adb reverse (127.0.0.1) veya aynı Wi-Fi'deki
+     bilgisayar IP'si üzerinden yerel backend'e HTTP izni. Release derlemesi yalnızca HTTPS kullanır. -->
+<!-- Wi-Fi'deki bilgisayar IP'si önceden bilinmediği için alan adına göre sınırlanamaz; bilerek genel izin.
+     Bu dosya release derlemesine girmez (main/res/xml/network_security_config.xml yalnızca HTTPS). -->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration" />
+</network-security-config>
