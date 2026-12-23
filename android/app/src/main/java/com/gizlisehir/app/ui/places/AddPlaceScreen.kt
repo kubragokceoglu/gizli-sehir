@@ -105,6 +105,7 @@ class AddPlaceViewModel(private val places: PlaceRepository, geo: GeoRepository)
         val center = _state.value.center
         when {
             form.name.trim().length < 2 -> return _state.update { it.copy(error = "Mekan adı en az 2 karakter olmalı.") }
+            form.category.isEmpty() -> return _state.update { it.copy(error = "Mekanın türünü seç.") }
             center == null -> return _state.update { it.copy(error = "Haritayı kaydırarak konumu seç.") }
         }
         val body = form.copy(name = form.name.trim(), lat = center!!.lat, lng = center.lng)
@@ -136,7 +137,7 @@ fun AddPlaceScreen(container: AppContainer, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var name by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("cafe") }
+    var category by remember { mutableStateOf("") } // boş: kullanıcı türü kendisi seçmeli
     var description by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
     var tags by remember { mutableStateOf(setOf<String>()) }
@@ -171,7 +172,11 @@ fun AddPlaceScreen(container: AppContainer, onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Mekan adı") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Text("Kategori", style = MaterialTheme.typography.titleSmall)
+                Text("Mekan türü (birini seç)", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Kütüphane ve tiyatrolar için \"Kültür merkezi\"ni seç.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Categories.all.forEach { c ->
                         FilterChip(selected = category == c, onClick = { category = c }, label = { Text("${Categories.emoji(c)} ${Categories.name(c)}") })

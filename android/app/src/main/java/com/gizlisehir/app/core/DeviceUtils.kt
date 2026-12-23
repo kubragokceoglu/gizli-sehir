@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.net.URLEncoder
 import kotlin.math.max
 
 object ImageUtils {
@@ -66,6 +67,20 @@ object ImageUtils {
         val dir = File(context.cacheDir, "camera").apply { mkdirs() }
         val file = File(dir, "photo_${System.currentTimeMillis()}.jpg")
         return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    }
+}
+
+object WebLinks {
+    /** Mekanı Google Haritalar'da arar (yüklüyse uygulamada, değilse tarayıcıda açılır). */
+    fun googleMapsUrl(name: String, district: String?, province: String?): String =
+        "https://www.google.com/maps/search/?api=1&query=" +
+            URLEncoder.encode(listOfNotNull(name, district, province).joinToString(", "), "UTF-8")
+
+    fun open(context: Context, url: String): Boolean = try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
     }
 }
 

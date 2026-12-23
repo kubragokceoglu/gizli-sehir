@@ -85,16 +85,19 @@ data class RouteState(
     val categories: Set<String> = emptySet(),
     val busy: Boolean = false,
     val plan: RoutePlan? = null,
+    // Rotanın gerçekten hesaplandığı yer (seçili bölgeden farklı olabilir)
+    val planLabel: String? = null,
     val start: LatLngValue? = null,
     val camera: CameraTarget? = null,
 )
 
 class RouteViewModel(
     private val repo: RecommendationRepository,
-    geo: GeoRepository,
+    private val geo: GeoRepository,
     private val location: LocationProvider,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(RouteState())
+    // Konum izni varsa rota kişinin bulunduğu yerden başlar
+    private val _state = MutableStateFlow(RouteState(fromMyLocation = location.hasPermission()))
     val state = _state.asStateFlow()
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 2)
     val messages = _messages.asSharedFlow()
@@ -118,11 +121,26 @@ class RouteViewModel(
         val region = s.region ?: return
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            val start = if (s.fromMyLocation) location.current() else null
-            if (s.fromMyLocation && start == null) _messages.tryEmit("Konum alınamadı; bölge merkezinden başlanıyor.")
+            val here = if (s.fromMyLocation) location.current() else null
+            // Seçili bölge başka bir il olabilir: mekanlar kişinin gerçekten bulunduğu ilden seçilir
+            val found = here?.let { geo.locate(it.lat, it.lng).getOrNull() }?.takeIf { it.inTurkey }
+            val province = found?.province
+            val district = found?.district
+            val start = here.takeIf { province != null }
+            if (s.fromMyLocation && start == null) {
+                _messages.tryEmit(
+                    if (here == null) "Konum alınamadı; bölge merkezinden başlanıyor."
+                    else "Konumun Türkiye'de bulunamadı; bölge merkezinden başlanıyor.",
+                )
+            }
+            if (start != null && district != null && district.loadStatus != "loaded") {
+                geo.startLoading(district.id)
+                _messages.tryEmit("${district.name} mekanları ilk kez hazırlanıyor. Birkaç dakika sonra tekrar dene.")
+            }
             val origin = start ?: LatLngValue(region.centerLat, region.centerLng)
             val body = RouteRequest(
-                districtId = region.districtId, provinceId = region.provinceId.takeIf { region.districtId == null },
+                districtId = if (province != null) district?.id else region.districtId,
+                provinceId = if (province != null) province.id.takeIf { district == null } else region.provinceId.takeIf { region.districtId == null },
                 stopCount = s.stopCount, startLat = origin.lat, startLng = origin.lng,
                 tagSlugs = s.tags.toList(), categories = s.categories.toList(),
             )
@@ -134,7 +152,8 @@ class RouteViewModel(
                         pts.minOf { it.lat } - 0.0003, pts.minOf { it.lng } - 0.0003,
                         pts.maxOf { it.lat } + 0.0003, pts.maxOf { it.lng } + 0.0003,
                     )
-                    _state.update { it.copy(busy = false, plan = plan, start = origin, camera = camera) }
+                    val label = if (province != null) "Konumun: " + SelectedRegion.of(province, district).label else region.label
+                    _state.update { it.copy(busy = false, plan = plan, planLabel = label, start = origin, camera = camera) }
                 }
                 .onFailure { e ->
                     _state.update { it.copy(busy = false) }
@@ -162,7 +181,7 @@ fun RouteScreen(container: AppContainer, contentPadding: PaddingValues, onOpenPl
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
                 Text("Akıllı Rota", style = MaterialTheme.typography.headlineMedium)
-                Text(s.region?.label ?: "", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text((if (s.plan != null) s.planLabel else null) ?: s.region?.label ?: "", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val route = s.plan?.let { p ->
                 RouteLine(

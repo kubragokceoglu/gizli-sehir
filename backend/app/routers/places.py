@@ -32,7 +32,7 @@ from app.services.region_service import (
     region_places,
     to_stats,
 )
-from app.services.serializers import first_photos, media_url, place_summary
+from app.services.serializers import first_photos, media_url, place_summary, wiki_out
 from app.services.tags import CATEGORY_NAMES, ensure_tags
 
 router = APIRouter(tags=["Mekanlar"])
@@ -207,6 +207,7 @@ def detail(place_id: int, db: DbSession, user: OptionalUser) -> PlaceDetail:
                      is_mine=bool(user and ph.uploaded_by == user.id))
             for ph in place.photos
         ],
+        wiki=wiki_out(place.wiki),
         reviews=[review_out(db, r) for r in reviews],
         is_favorite=bool(user and db.get(Favorite, (user.id, place.id))),
         my_review_id=my_review,
@@ -245,6 +246,21 @@ def my_suggestions(user: CurrentUser, db: DbSession) -> list[PlaceSummary]:
     places = list(db.scalars(select(Place).where(Place.created_by == user.id).order_by(Place.created_at.desc())))
     sums = rating_summaries(db, [p.id for p in places])
     return [place_summary(p, sums[p.id]) for p in places]
+
+
+@router.delete("/me/suggestions/{place_id}", summary="Kendi önerisini geri çeker (onaylanmadıysa)", status_code=204, tags=["Profil"])
+def withdraw_suggestion(place_id: int, user: CurrentUser, db: DbSession) -> None:
+    """Onaylanmış mekan herkese ait olduğundan (yorum, favori) geri çekilemez."""
+    place = db.get(Place, place_id)
+    if place is None or place.created_by != user.id:
+        raise HTTPException(404, "Öneri bulunamadı.")
+    if place.status == "approved":
+        raise HTTPException(409, "Onaylanmış mekan geri çekilemez.")
+    paths = [ph.file_path for ph in place.photos]
+    db.delete(place)
+    db.commit()
+    for path in paths:
+        (media_path() / path).unlink(missing_ok=True)
 
 
 # ------------------------------------------------------------------ Fotoğraflar

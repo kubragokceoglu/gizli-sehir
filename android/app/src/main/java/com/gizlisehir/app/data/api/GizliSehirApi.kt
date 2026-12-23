@@ -57,6 +57,7 @@ interface GizliSehirApi {
     @GET("me/checkins") suspend fun checkins(): List<CheckIn>
     @GET("me/reviews") suspend fun myReviews(): List<Review>
     @GET("me/suggestions") suspend fun mySuggestions(): List<PlaceSummary>
+    @DELETE("me/suggestions/{id}") suspend fun withdrawSuggestion(@Path("id") id: Int)
     @GET("me/passport") suspend fun passport(): Passport
     @GET("me/export") suspend fun export(): ExportData
     @DELETE("me") suspend fun deleteAccount()

@@ -2,8 +2,8 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import District, Place, PlacePhoto, User
-from app.schemas import DistrictRef, PlaceSummary, UserOut
+from app.models import District, Place, PlacePhoto, PlaceWiki, User
+from app.schemas import DistrictRef, PlaceSummary, UserOut, WikiOut
 from app.services.region_service import RatingSummary
 
 
@@ -34,7 +34,24 @@ def first_photos(db: Session, place_ids: list[int]) -> dict[int, str]:
         )
         for pid, path in rows:
             result.setdefault(pid, media_url(path))
+        # Kullanıcı fotoğrafı yoksa Wikimedia Commons fotoğrafı
+        rows = db.execute(
+            select(PlaceWiki.place_id, PlaceWiki.image_path)
+            .where(PlaceWiki.place_id.in_(place_ids[i:i + 800]), PlaceWiki.image_path.is_not(None))
+        )
+        for pid, path in rows:
+            result.setdefault(pid, media_url(path))
     return result
+
+
+def wiki_out(wiki: PlaceWiki | None) -> WikiOut | None:
+    if wiki is None:
+        return None
+    return WikiOut(
+        summary=wiki.summary, summary_url=wiki.summary_url, summary_license=wiki.summary_license,
+        image_url=media_url(wiki.image_path) if wiki.image_path else None,
+        image_page_url=wiki.image_page_url, image_author=wiki.image_author, image_license=wiki.image_license,
+    )
 
 
 def place_summary(

@@ -151,6 +151,7 @@ class Place(Base):
     photos: Mapped[list["PlacePhoto"]] = relationship(
         back_populates="place", cascade="all, delete-orphan", passive_deletes=True
     )
+    wiki: Mapped["PlaceWiki | None"] = relationship(cascade="all, delete-orphan", passive_deletes=True)
 
 
 class PlaceTag(Base):
@@ -176,6 +177,23 @@ class PlacePhoto(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     place: Mapped[Place] = relationship(back_populates="photos")
+
+
+class PlaceWiki(Base):
+    """Vikipedi özeti ve Wikimedia Commons fotoğrafı. Lisans gereği kaynak, yazar ve lisans da tutulur."""
+
+    __tablename__ = "place_wiki"
+
+    place_id: Mapped[int] = mapped_column(ForeignKey("places.id", ondelete="CASCADE"), primary_key=True)
+    wikidata_id: Mapped[str] = mapped_column(String(20))
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary_url: Mapped[str | None] = mapped_column(String(600), nullable=True)
+    summary_license: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    image_path: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    image_page_url: Mapped[str | None] = mapped_column(String(900), nullable=True)
+    image_author: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    image_license: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
 class Review(Base):

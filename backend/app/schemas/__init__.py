@@ -191,6 +191,17 @@ class PhotoOut(BaseModel):
     is_mine: bool = False
 
 
+class WikiOut(BaseModel):
+    """Vikipedi özeti ve Commons fotoğrafı; arayüzde kaynak ve lisansla birlikte gösterilir."""
+    summary: str | None
+    summary_url: str | None
+    summary_license: str | None
+    image_url: str | None
+    image_page_url: str | None
+    image_author: str | None
+    image_license: str | None
+
+
 class ReviewOut(BaseModel):
     id: int
     user_id: int
@@ -232,6 +243,7 @@ class PlaceDetail(BaseModel):
     hidden_score: float | None
     badge: str | None
     photos: list[PhotoOut]
+    wiki: WikiOut | None = None
     reviews: list[ReviewOut]
     is_favorite: bool
     my_review_id: int | None

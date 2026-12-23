@@ -94,15 +94,13 @@ fun ExploreScreen(
     var showFilters by remember { mutableStateOf(false) }
     val scaffoldState = rememberBottomSheetScaffoldState()
 
-    LaunchedEffect(Unit) {
-        vm.refreshLocationSilently()
-        vm.messages.collect { snackbar.showSnackbar(it) }
-    }
+    LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     val requestLocation = rememberLocationRequest(
         container.locationProvider,
         onGranted = vm::useMyLocation,
         onDenied = { msg -> scope.launch { snackbar.showSnackbar(msg) } },
     )
+    LaunchedEffect(Unit) { vm.onOpened(askPermission = requestLocation) }
 
     val items = (state.content as? PlacesContent.Ready)?.items.orEmpty()
 
