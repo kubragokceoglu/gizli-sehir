@@ -28,6 +28,7 @@ class LocalStore(private val context: Context, private val json: Json) {
         val REFRESH = stringPreferencesKey("refresh_encrypted")
         val USER = stringPreferencesKey("user_json")
         val REGION = stringPreferencesKey("region_json")
+        val LOCATION_ASKED = stringPreferencesKey("location_asked")
     }
 
     suspend fun readEncryptedToken(): String? = context.dataStore.data.first()[Keys.TOKEN]
@@ -50,6 +51,11 @@ class LocalStore(private val context: Context, private val json: Json) {
 
     suspend fun saveRegion(region: SelectedRegion) =
         edit(Keys.REGION, json.encodeToString(SelectedRegion.serializer(), region))
+
+    /** Açılışta konum izni daha önce soruldu mu? (Reddeden kullanıcıya her açılışta yeniden sorulmaz.) */
+    suspend fun wasLocationAsked(): Boolean = context.dataStore.data.first()[Keys.LOCATION_ASKED] != null
+
+    suspend fun markLocationAsked() = edit(Keys.LOCATION_ASKED, "1")
 
     private suspend fun edit(key: Preferences.Key<String>, value: String?) {
         context.dataStore.edit { prefs -> if (value == null) prefs.remove(key) else prefs[key] = value }

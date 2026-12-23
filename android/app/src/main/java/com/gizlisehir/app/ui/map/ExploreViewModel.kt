@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -116,6 +117,7 @@ class ExploreViewModel(
 
     /** "Konumumu kullan": il ve ilçeyi konumdan seçer. Türkiye dışındaysa Ankara gösterilir. */
     fun useMyLocation() {
+        geo.takeAutoLocate() // bölge zaten konumdan seçiliyor; açılış seçimi sonradan tekrarlanmasın
         _state.update { it.copy(locating = true) }
         viewModelScope.launch {
             val here = location.current()
@@ -137,10 +139,31 @@ class ExploreViewModel(
         }
     }
 
-    fun refreshLocationSilently() {
-        if (!location.hasPermission()) return
+    /**
+     * Ekran açılınca: izin varsa konumu günceller ve uygulama açılışında bir kez il/ilçeyi konumdan seçer.
+     * İzin hiç sorulmadıysa [askPermission] çağrılır.
+     */
+    fun onOpened(askPermission: () -> Unit) {
         viewModelScope.launch {
-            location.current()?.let { here -> _state.update { it.copy(userLocation = here) } }
+            if (!location.hasPermission()) {
+                if (geo.takeLocationPrompt()) askPermission()
+                return@launch
+            }
+            val selectRegion = geo.takeAutoLocate()
+            val before = geo.selectedRegion.first()
+            val here = location.current() ?: return@launch
+            _state.update { it.copy(userLocation = here) }
+            if (selectRegion) {
+                val res = geo.locate(here.lat, here.lng).getOrNull()
+                val province = res?.province
+                // Türkiye dışındaysa ya da kullanıcı bu sırada elle seçim yaptıysa bölge değişmez
+                val now = geo.selectedRegion.first()
+                val untouched = before == null || (now?.provinceId == before.provinceId && now?.districtId == before.districtId)
+                if (res != null && province != null && res.inTurkey && untouched) {
+                    geo.select(SelectedRegion.of(province, res.district))
+                }
+            }
+            reload() // uzaklıklar yeni konuma göre hesaplansın
         }
     }
 

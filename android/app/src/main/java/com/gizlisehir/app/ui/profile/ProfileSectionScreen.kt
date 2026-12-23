@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.outlined.WorkspacePremium
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -26,8 +27,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -52,6 +57,7 @@ import com.gizlisehir.app.ui.components.LoadingState
 import com.gizlisehir.app.ui.components.OfflineBanner
 import com.gizlisehir.app.ui.components.PlaceCard
 import com.gizlisehir.app.ui.components.UiState
+import kotlinx.coroutines.launch
 
 private sealed interface SectionData {
     data class Places(val items: List<PlaceSummary>, val offline: Boolean) : SectionData
@@ -65,6 +71,9 @@ private sealed interface SectionData {
 fun ProfileSectionScreen(container: AppContainer, section: String, onBack: () -> Unit, onOpenPlace: (Int) -> Unit) {
     var state by remember { mutableStateOf<UiState<SectionData>>(UiState.Loading) }
     var reload by remember { mutableIntStateOf(0) }
+    var withdrawing by remember { mutableStateOf<PlaceSummary?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val title = when (section) {
         "favorites" -> "Favorilerim"
         "checkins" -> "Gezdiğim yerler"
@@ -86,6 +95,7 @@ fun ProfileSectionScreen(container: AppContainer, section: String, onBack: () ->
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text(title) },
@@ -114,10 +124,18 @@ fun ProfileSectionScreen(container: AppContainer, section: String, onBack: () ->
                                         "rejected" -> "Reddedildi"
                                         else -> null
                                     }
-                                    PlaceCard(
-                                        p.copy(badge = statusText ?: p.badge), onClick = { onOpenPlace(p.id) },
-                                        imageUrl = container.absoluteUrl(p.photoUrl),
-                                    )
+                                    Column {
+                                        PlaceCard(
+                                            p.copy(badge = statusText ?: p.badge), onClick = { onOpenPlace(p.id) },
+                                            imageUrl = container.absoluteUrl(p.photoUrl),
+                                        )
+                                        // Onaylanan mekan artık herkesindir; yalnızca onaylanmamış öneri geri çekilir
+                                        if (section == "suggestions" && p.status != "approved") {
+                                            TextButton(onClick = { withdrawing = p }) {
+                                                Text("Öneriyi geri çek", color = MaterialTheme.colorScheme.error)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -156,6 +174,35 @@ fun ProfileSectionScreen(container: AppContainer, section: String, onBack: () ->
             }
         }
     }
+
+    withdrawing?.let { place ->
+        WithdrawDialog(
+            place,
+            onDismiss = { withdrawing = null },
+            onConfirm = {
+                withdrawing = null
+                scope.launch {
+                    container.profileRepository.withdrawSuggestion(place.id)
+                        .onSuccess {
+                            reload++
+                            snackbar.showSnackbar("Önerin geri çekildi.")
+                        }
+                        .onFailure { snackbar.showSnackbar(it.userMessage) }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun WithdrawDialog(place: PlaceSummary, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Öneri geri çekilsin mi?") },
+        text = { Text("\"${place.name}\" önerin silinir. Bu işlem geri alınamaz.") },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Geri çek", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

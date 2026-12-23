@@ -70,6 +70,7 @@ Veriyi hazırlama (bir kez):
 .venv/bin/python -m scripts.load_places          # Ankara'nın tüm ilçeleri (birkaç dakika sürer)
 .venv/bin/python -m scripts.load_places --retry-failed   # Overpass yanıt vermeyen ilçeler için
 .venv/bin/python -m scripts.infer_tags --viewpoints      # Tahmini etiketler (yeni yüklenen ilçelerde otomatik)
+.venv/bin/python -m scripts.load_wiki            # İsteğe bağlı: Vikipedi açıklaması ve Commons fotoğrafları (kaynak ve lisansıyla)
 .venv/bin/python -m scripts.seed_demo            # İsteğe bağlı: demo kullanıcı ve yorumlar
 .venv/bin/python -m scripts.create_admin --email yonetici@example.com   # Yönetici (parolayı sorar)
 ```

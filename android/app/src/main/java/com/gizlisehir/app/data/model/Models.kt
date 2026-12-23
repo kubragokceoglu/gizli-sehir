@@ -181,6 +181,22 @@ data class Ratings(
 @Serializable
 data class Photo(val id: Int, val url: String, val uploadedBy: Int? = null, val isMine: Boolean = false)
 
+/** Vikipedi özeti ve Wikimedia Commons fotoğrafı; kaynak ve lisansıyla birlikte gösterilir. */
+@Serializable
+data class WikiInfo(
+    val summary: String? = null,
+    val summaryUrl: String? = null,
+    val summaryLicense: String? = null,
+    val imageUrl: String? = null,
+    val imagePageUrl: String? = null,
+    val imageAuthor: String? = null,
+    val imageLicense: String? = null,
+) {
+    /** "Fotoğraf: Ayşe Yılmaz · CC BY-SA 4.0 · Wikimedia Commons" */
+    val imageCredit: String
+        get() = listOfNotNull("Fotoğraf: ${imageAuthor ?: "yazar belirtilmemiş"}", imageLicense, "Wikimedia Commons").joinToString(" · ")
+}
+
 @Serializable
 data class Review(
     val id: Int,
@@ -224,6 +240,7 @@ data class PlaceDetail(
     val hiddenScore: Double? = null,
     val badge: String? = null,
     val photos: List<Photo> = emptyList(),
+    val wiki: WikiInfo? = null,
     val reviews: List<Review> = emptyList(),
     val isFavorite: Boolean = false,
     val myReviewId: Int? = null,

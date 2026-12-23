@@ -6,6 +6,7 @@ import time
 import pytest
 from PIL import Image
 
+from app.core.config import media_path
 from app.models import District, Place, RefreshToken, Review, User
 from app.services import place_loader
 from tests.conftest import KIZILAY, login, register
@@ -205,6 +206,28 @@ def test_suggest_place_pending_similar_and_admin_approval(client, seeded):
     assert client.get(f"/places/{created['id']}").status_code == 200
     stats = client.get("/admin/stats", headers=admin, params={"province_id": seeded["ankara"].id}).json()
     assert stats[0]["places"] == 5
+
+
+def test_withdraw_own_suggestion(client, seeded):
+    ayse = register(client)
+    ali = register(client, email="ali@example.com", name="Ali")
+    body = {"name": "Yanlış Kafe", "category": "cafe", "lat": 39.905, "lng": 32.86, "tag_slugs": ["acik-hava"]}
+    pid = client.post("/places", json=body, headers=ayse).json()["id"]
+    photo = client.post(f"/places/{pid}/photos", files={"file": ("a.jpg", _image_bytes(), "image/jpeg")}, headers=ayse).json()
+    file = media_path() / photo["url"].removeprefix("/media/")
+    assert file.is_file()
+    # Başkası silemez, giriş yapmadan silinemez
+    assert client.delete(f"/me/suggestions/{pid}", headers=ali).status_code == 404
+    assert client.delete(f"/me/suggestions/{pid}").status_code == 401
+    assert client.delete(f"/me/suggestions/{pid}", headers=ayse).status_code == 204
+    assert client.get("/me/suggestions", headers=ayse).json() == []
+    assert not file.exists()
+    # OSM mekanı ve onaylanmış öneri silinemez
+    assert client.delete(f"/me/suggestions/{seeded['places']['kafe'].id}", headers=ayse).status_code == 404
+    pid = client.post("/places", json=body, headers=ayse).json()["id"]
+    admin = login(client, "admin@example.com", "admin1234")
+    client.put(f"/admin/places/{pid}/status", json={"status": "approved"}, headers=admin)
+    assert client.delete(f"/me/suggestions/{pid}", headers=ayse).status_code == 409
 
 
 def test_suggest_outside_turkey_rejected(client, seeded):

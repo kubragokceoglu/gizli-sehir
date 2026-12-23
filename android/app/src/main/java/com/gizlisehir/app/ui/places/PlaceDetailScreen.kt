@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.RateReview
@@ -77,6 +79,7 @@ import com.gizlisehir.app.core.AppContainer
 import com.gizlisehir.app.core.Directions
 import com.gizlisehir.app.core.ImageUtils
 import com.gizlisehir.app.core.Tags
+import com.gizlisehir.app.core.WebLinks
 import com.gizlisehir.app.core.formatOpeningHours
 import com.gizlisehir.app.core.formatRating
 import com.gizlisehir.app.data.model.PlaceDetail
@@ -131,6 +134,9 @@ fun PlaceDetailScreen(container: AppContainer, placeId: Int, onBack: () -> Unit)
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) launchCamera() else scope.launch { snackbar.showSnackbar("Kamera izni verilmedi. Galeriden fotoğraf seçebilirsin.") }
     }
+    val openLink: (String) -> Unit = { url ->
+        if (!WebLinks.open(context, url)) scope.launch { snackbar.showSnackbar("Bağlantıyı açacak uygulama bulunamadı.") }
+    }
     val requestCheckIn = rememberLocationRequest(
         container.locationProvider, onGranted = vm::checkIn,
         onDenied = { msg -> scope.launch { snackbar.showSnackbar(msg) } },
@@ -167,7 +173,7 @@ fun PlaceDetailScreen(container: AppContainer, placeId: Int, onBack: () -> Unit)
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
                 ) {
                     if (busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                    item { Header(d, container) }
+                    item { Header(d, container, openLink) }
                     item {
                         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
@@ -186,7 +192,14 @@ fun PlaceDetailScreen(container: AppContainer, placeId: Int, onBack: () -> Unit)
                             }
                         }
                     }
-                    item { InfoSection(d) }
+                    item {
+                        SecondaryAction(
+                            "Google Haritalar'da gör",
+                            onClick = { openLink(WebLinks.googleMapsUrl(d.name, d.districtName, d.provinceName)) },
+                            icon = Icons.Outlined.Map, modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    item { InfoSection(d, openLink) }
                     item { RatingsSection(d) }
                     item {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -296,14 +309,19 @@ fun PlaceDetailScreen(container: AppContainer, placeId: Int, onBack: () -> Unit)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Header(d: PlaceDetail, container: AppContainer) {
+private fun Header(d: PlaceDetail, container: AppContainer, onOpenLink: (String) -> Unit) {
     Column {
-        val cover = d.photos.firstOrNull()
+        // Önce kullanıcı fotoğrafı; yoksa Wikimedia Commons fotoğrafı (yazar ve lisansıyla)
+        val userPhoto = d.photos.firstOrNull()?.url
+        val cover = userPhoto ?: d.wiki?.imageUrl
         if (cover != null) {
             AsyncImage(
-                model = container.absoluteUrl(cover.url), contentDescription = null, contentScale = ContentScale.Crop,
+                model = container.absoluteUrl(cover), contentDescription = null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(16.dp)),
             )
+            if (userPhoto == null && d.wiki != null) {
+                SourceLink(d.wiki.imageCredit, d.wiki.imagePageUrl, onOpenLink)
+            }
             Spacer(Modifier.height(12.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -330,13 +348,29 @@ private fun Header(d: PlaceDetail, container: AppContainer) {
 }
 
 @Composable
-private fun InfoSection(d: PlaceDetail) {
+private fun InfoSection(d: PlaceDetail, onOpenLink: (String) -> Unit) {
     SectionTitle("Bilgiler")
     InfoRow("Adres", d.address)
     InfoRow("Çalışma saatleri", formatOpeningHours(d.openingHours))
     InfoRow("Web sitesi", d.website)
-    InfoRow("Açıklama", d.description)
+    val wiki = d.wiki
+    if (d.description != null || wiki?.summary == null) InfoRow("Açıklama", d.description)
     InfoRow("Kaynak", if (d.source == "osm") "OpenStreetMap" else "Kullanıcı önerisi")
+    if (wiki?.summary != null) {
+        SectionTitle("Hakkında")
+        Text(wiki.summary, style = MaterialTheme.typography.bodyMedium)
+        SourceLink(listOfNotNull("Kaynak: Vikipedi", wiki.summaryLicense).joinToString(" · "), wiki.summaryUrl, onOpenLink)
+    }
+}
+
+/** Kaynak/lisans satırı; adres varsa dokununca açılır. */
+@Composable
+private fun SourceLink(text: String, url: String?, onOpenLink: (String) -> Unit) {
+    Text(
+        text, style = MaterialTheme.typography.bodySmall,
+        color = if (url != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.then(if (url != null) Modifier.clickable { onOpenLink(url) } else Modifier).padding(vertical = 6.dp),
+    )
 }
 
 @Composable

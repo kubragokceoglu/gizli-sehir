@@ -64,6 +64,14 @@ class GeoRepository(private val api: GizliSehirApi, private val store: LocalStor
 
     val selectedRegion: Flow<SelectedRegion?> = store.region
 
+    private var autoLocateDone = false
+
+    /** Bölge, uygulama her açıldığında bir kez konumdan seçilir; sonrasında elle yapılan seçime dokunulmaz. */
+    fun takeAutoLocate(): Boolean = !autoLocateDone.also { autoLocateDone = true }
+
+    /** Açılışta konum izni yalnızca bir kez istenir. true: şimdi sorulabilir. */
+    suspend fun takeLocationPrompt(): Boolean = !store.wasLocationAsked().also { store.markLocationAsked() }
+
     suspend fun select(region: SelectedRegion) = store.saveRegion(region)
 
     /** İlk açılışta seçim yoksa varsayılan bölgeyi (Ankara / Çankaya) seçer. */
@@ -209,6 +217,7 @@ class ProfileRepository(private val api: GizliSehirApi) {
     suspend fun checkins() = apiCall { api.checkins() }
     suspend fun myReviews() = apiCall { api.myReviews() }
     suspend fun mySuggestions() = apiCall { api.mySuggestions() }
+    suspend fun withdrawSuggestion(id: Int) = apiCall { api.withdrawSuggestion(id) }
     suspend fun passport() = apiCall { api.passport() }
     suspend fun export() = apiCall { api.export() }
 }
