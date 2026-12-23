@@ -44,10 +44,19 @@ Android (Kotlin + Compose) istemci + FastAPI backend.
      `PlaceTag.source="inferred"`, arayüzde "(tahmini)". Mevcut veri için `scripts.infer_tags --viewpoints`.
    - Kasma: Keşfet haritası `RetainedMap` ile sekmeler arasında yaşıyor (yeniden kurulmuyor).
    - Lint 0 uyarı.
+9. Şeymanur'un eklemeleri (2026-12-23, commit `1593cd8`) — ✅
+   - Vikipedi açıklaması + Wikimedia Commons fotoğrafı: `services/wiki.py`, yeni tablo `place_wiki`
+     (kaynak, yazar, lisans tutulur), yükleme `scripts.load_wiki` (fotoğraflar `media/wiki/`).
+   - Mekan sayfasında "Google Haritalar'da gör" düğmesi (`core/DeviceUtils.kt` → `WebLinks`).
+   - Açılışta il/ilçe konumdan seçilir (`/geo/locate`); rota konumdan başlar.
+   - Mekan önerirken tür zorunlu; onaylanmamış öneri geri çekilebilir (`DELETE /me/suggestions/{id}`).
 
 ## Mevcut aşama
-Tüm aşamalar tamam. Git'te henüz hiç commit yok: bu makinede git kimliği tanımlı değil, kullanıcı
-commit'leri sonraya bıraktı. Sunum en sona bırakıldı.
+Tüm aşamalar tamam. Proje herkese açık GitHub deposunda: https://github.com/kubragokceoglu/gizli-sehir
+(2026-12-21 başlangıç commit'i `c6d38f9`). İki kişi çalışıyor: Kübra Gökçeoğlu (depo sahibi, git kimliği yalnızca bu
+depoda ayarlı) ve Şeymanur Temel (`seymanurtemel`, yazma yetkili ortak). Çalışmadan önce `git pull`.
+Veritabanı (`backend/*.db`) ve `media/` depoda yok; yeni makinede README'deki veri adımları + `scripts.load_wiki`.
+Sunum hazır (PowerPoint/PDF, depo dışında).
 
 ## Bilinen ortam notları
 - İlçe merkezi, yüklemeden sonra mekanların medyan konumuna taşınır (`place_loader.refresh_hub`).
